@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Lotus Essentials</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f7f4f1;
+      color: #333;
+      max-width: 400px;
+      margin: auto;
+      padding: 15px;
+    }
+
+    h1 {
+      background: #b9a799;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 60px;
+    }
+
+    h2 { color: #7a6a5d; margin-top: 0; text-align: center; }
+
+    section {
+      background: white;
+      border-radius: 8px;
+      padding: 15px;
+      margin: 15px 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    label { display: block; margin-top: 10px; font-weight: bold; font-size: 14px; }
+
+    input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+
+    button {
+      width: 100%;
+      background: #b9a799;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      padding: 10px 14px;
+      margin-top: 15px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    button:hover { background: #9c8a7c; }
+
+    .error { color: #c0504d; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <h1>Lotus Essentials</h1>
+
+  <section>
+    <h2>Log In</h2>
+    <form id="loginForm" novalidate>
+      <label for="email">Email</label>
+      <input type="text" id="email" autocomplete="email">
+      <span class="error" id="emailError"></span>
+
+      <label for="password">Password</label>
+      <input type="password" id="password" autocomplete="current-password">
+      <span class="error" id="passwordError"></span>
+
+
+      <button type="submit" id="log">Log In</button>
+    </form>
+    <p id="message"></p>
+  </section>
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+
+import {
+    getAuth,
+    signInWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+
+import {
+    getFirestore,
+    doc,
+    getDoc
+} from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyD0qcw0yHMfi5IMKrcCTbsqNX_RfKY9BQA",
+    authDomain: "lotus-essential.firebaseapp.com",
+    projectId: "lotus-essential",
+    storageBucket: "lotus-essential.firebasestorage.app",
+    messagingSenderId: "598525886633",
+    appId: "1:598525886633:web:e67864e4bb76cd9bf869b8"
+};
+
+const app = initializeApp(firebaseConfig);
+
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const email = document.getElementById("email");
+const password = document.getElementById("password");
+const message = document.getElementById("message");
+const log = document.getElementById("log");
+
+loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    message.textContent = "";
+    log.disabled = true;
+    log.textContent = "Logging in...";
+
+    try {
+        const cred = await signInWithEmailAndPassword(
+            auth,
+            email.value.trim(),
+            password.value
+        );
+
+        const uid = cred.user.uid;
+
+        console.log("Logged in:", uid);
+
+        const userDoc = await getDoc(doc(db, "users", uid));
+
+        if (!userDoc.exists()) {
+            console.error("No Firestore document at users/" + uid);
+
+            message.textContent = "Account has no profile. Contact your instructor.";
+
+            await auth.signOut();
+            return;
+        }
+
+        const role = userDoc.data().role;
+
+        console.log("Role:", role);
+
+        if (role === "admin") {
+            window.location.href = "appointments.html";
+        } else {
+            window.location.href = "book.html";
+        }
+
+    } catch (error) {
+        console.error("Login error:", error.code, error.message);
+
+        message.textContent = "Login failed. Check your email and password.";
+
+    } finally {
+        log.disabled = false;
+        log.textContent = "Log In";
+    }
+});
+
+
+
+
+</script>
+</body>
+</html>

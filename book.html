@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book an Appointment - Lotus Essentials</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f7f4f1;
+      color: #333;
+      max-width: 600px;
+      margin: auto;
+      padding: 15px;
+    }
+
+    h1 {
+      background: #b9a799;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      border-radius: 8px;
+    }
+
+    h2 { color: #7a6a5d; margin-top: 0; }
+
+    section {
+      background: white;
+      border-radius: 8px;
+      padding: 15px;
+      margin: 15px 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    label { display: block; margin-top: 10px; font-weight: bold; font-size: 14px; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+
+    button {
+      background: #b9a799;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      padding: 8px 14px;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    button:hover { background: #9c8a7c; }
+
+    .error { color: #c0504d; font-size: 12px; }
+    .success { color: green; }
+  </style>
+</head>
+<body>
+
+  <h1>Lotus Essentials</h1>
+
+  <section>
+    <h2>New Appointment</h2>
+    <form id="appointmentForm" novalidate>
+
+      <label for="clientName">Client Name *</label>
+      <input type="text" id="clientName">
+      <span class="error" id="clientNameError"></span>
+
+      <label for="clientPhone">Phone *</label>
+      <input type="tel" id="clientPhone" placeholder="555-123-4567">
+      <span class="error" id="clientPhoneError"></span>
+
+      <label for="clientEmail">Email</label>
+      <input type="email" id="clientEmail">
+      <span class="error" id="clientEmailError"></span>
+
+      <label for="service">Service *</label>
+      <select id="service">
+        <option value="">-- Select --</option>
+        <option>Swedish Massage</option>
+        <option>Couples Massage</option>
+        <option>Therapeutic Massage</option>
+        <option>Prenatal Massage</option>
+        <option>Reflexology</option>
+        <option>Stretching</option>
+        <option>Corporate Chair</option>
+        <option>Wood Therapy</option>
+        <option>Self Care Party</option>
+        <option>Lymphatic Massage</option>
+        <option>Mobile Massage</option>
+      </select>
+      <span class="error" id="serviceError"></span>
+
+      <label for="duration">Length (minutes)</label>
+      <select id="duration">
+        <option>30</option>
+        <option selected>60</option>
+        <option>90</option>
+        <option>120</option>
+      </select>
+
+      <label for="date">Date *</label>
+      <input type="date" id="date">
+      <span class="error" id="dateError"></span>
+
+      <label for="time">Time *</label>
+      <input type="time" id="time">
+      <span class="error" id="timeError"></span>
+
+      <label for="notes">Notes</label>
+      <textarea id="notes" placeholder="Pressure preference, areas to focus on, etc."></textarea>
+
+      <p id="formMessage"></p>
+
+      <button type="submit" id="saveBtn">Book Appointment</button>
+    </form>
+  </section>
+
+
+  <script type="module">
+
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+  import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyD0qcw0yHMfi5IMKrcCTbsqNX_RfKY9BQA",
+    authDomain: "lotus-essential.firebaseapp.com",
+    projectId: "lotus-essential",
+    storageBucket: "lotus-essential.firebasestorage.app",
+    messagingSenderId: "598525886633",
+    appId: "1:598525886633:web:e67864e4bb76cd9bf869b8"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  let currentUser = null;
+onAuthStateChanged(auth, function(user) {
+    if (user === null) {
+        window.location.href = "signin.html";
+    } else {
+        currentUser = user;
+    }
+});
+
+
+
+async function addAppt() {
+  try {
+    const docRef = await addDoc(collection(db, "appointments"), {
+      clientName: document.getElementById("clientName").value,
+      clientEmail: document.getElementById("clientEmail").value,
+      clientPhone: document.getElementById("clientPhone").value,
+      service: document.getElementById("service").value,
+      duration: Number(document.getElementById("duration").value),
+      date: document.getElementById("date").value,
+      time: document.getElementById("time").value,
+      notes: document.getElementById("notes").value,
+      createdAt: new Date(),
+      createdBy: currentUser.uid
+    });
+
+    return true;
+  } catch (e) {
+    console.error("Error adding document: ", e);
+    return false;
+  }
+}
+
+async function handleFormSubmit(event) {
+  event.preventDefault();
+
+  let isValid = true;
+  if (!document.getElementById("clientName").value.trim()) {
+    document.getElementById("clientNameError").textContent = "Client name is required.";
+    isValid = false;
+  }
+  if (!document.getElementById("clientPhone").value.trim()) {
+    document.getElementById("clientPhoneError").textContent = "Phone number is required.";
+    isValid = false;
+  }
+  if (!document.getElementById("service").value) {
+    document.getElementById("serviceError").textContent = "Please select a service.";
+    isValid = false;
+  }
+  if (!document.getElementById("date").value) {
+    document.getElementById("dateError").textContent = "Please select a date.";
+    isValid = false;
+  }
+  if (!document.getElementById("time").value) {
+    document.getElementById("timeError").textContent = "Please select a time.";
+    isValid = false;
+  }
+
+  const success = await addAppt();
+
+  if (success) {
+    appointmentForm.reset();
+    document.getElementById("formMessage").textContent =
+      "Appointment booked successfully!";
+    document.getElementById("formMessage").classList.add("success");
+  } else {
+    document.getElementById("formMessage").textContent =
+      "Error booking appointment. Please try again.";
+    document.getElementById("formMessage").classList.add("error");
+  }
+}
+
+appointmentForm.addEventListener("submit", handleFormSubmit);
+</script>
+</body>
+</html>

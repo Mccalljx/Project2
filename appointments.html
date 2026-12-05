@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title> Appointment Manager</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f7f4f1;
+      color: #333;
+      max-width: 900px;
+      margin: auto;
+      padding: 15px;
+    }
+
+    h1 {
+      background: #b9a799;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      border-radius: 8px;
+    }
+
+    h2 { color: #7a6a5d; margin-top: 0; }
+
+    section {
+      background: white;
+      border-radius: 8px;
+      padding: 15px;
+      margin: 15px 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .summary { display: flex; gap: 10px; flex-wrap: wrap; }
+    .summary p {
+      flex: 1;
+      min-width: 150px;
+      background: #f1ebe5;
+      border-radius: 6px;
+      padding: 10px;
+      margin: 0;
+      text-align: center;
+    }
+    .summary span { display: block; font-size: 24px; font-weight: bold; color: #7a6a5d; }
+
+    label { display: block; margin-top: 10px; font-weight: bold; font-size: 14px; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .filters input, .filters select { flex: 1; min-width: 140px; }
+
+    button {
+      background: #b9a799;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      padding: 8px 14px;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    button:hover { background: #9c8a7c; }
+    .deleteBtn { background: #c0504d; }
+
+    .error { color: #c0504d; font-size: 12px; }
+    .success { color: green; }
+
+    .card {
+      border: 1px solid #ddd;
+      border-left: 5px solid #b9a799;
+      border-radius: 6px;
+      padding: 10px;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <h1></h1>Appointment Manager</h1>
+  <section>
+    <h2>Summary</h2>
+    <div class="summary">
+      <p><span id="pendingCount">0</span>Pending</p>
+      <p><span id="todayCount">0</span>Today</p>
+      <p><span id="completedWeekCount">0</span>Completed This Week</p>
+      <p><span id="weeklyRevenue">$0</span>Revenue This Week</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="formTitle">New Appointment</h2>
+    <form id="appointmentForm" novalidate>
+      <input type="hidden" id="appointmentId">
+
+      <label for="clientName">Client Name *</label>
+      <input type="text" id="clientName">
+      <span class="error" id="clientNameError"></span>
+
+      <label for="clientPhone">Phone *</label>
+      <input type="tel" id="clientPhone" placeholder="555-123-4567">
+      <span class="error" id="clientPhoneError"></span>
+
+      <label for="clientEmail">Email</label>
+      <input type="email" id="clientEmail">
+      <span class="error" id="clientEmailError"></span>
+
+      <label for="service">Service *</label>
+      <select id="service">
+        <option value="">-- Select --</option>
+        <option>Swedish Massage</option>
+        <option>Couples Massage</option>
+        <option>Therapeutic Massage</option>
+        <option>Prenatal Massage</option>
+        <option>Reflexology</option>
+        <option>Stretching</option>
+        <option>Corporate Chair</option>
+        <option>Wood Therapy</option>
+        <option>Self Care Party</option>
+        <option>Lymphatic Massage</option>
+        <option>Mobile Massage</option>
+      </select>
+      <span class="error" id="serviceError"></span>
+
+      <label for="duration">Length (minutes)</label>
+      <select id="duration">
+        <option>30</option>
+        <option selected>60</option>
+        <option>90</option>
+        <option>120</option>
+      </select>
+
+      <label for="price">Price ($) *</label>
+      <input type="number" id="price" min="0">
+      <span class="error" id="priceError"></span>
+
+      <label for="date">Date *</label>
+      <input type="date" id="date">
+      <span class="error" id="dateError"></span>
+
+      <label for="time">Time *</label>
+      <input type="time" id="time">
+      <span class="error" id="timeError"></span>
+
+      <label for="status">Status</label>
+      <select id="status">
+        <option>Pending</option>
+        <option>Confirmed</option>
+        <option>Completed</option>
+        <option>Cancelled</option>
+      </select>
+
+      <label for="notes">Notes</label>
+      <textarea id="notes"></textarea>
+
+      <p id="formMessage"></p>
+
+      <button type="submit" id="saveBtn">Save</button>
+      <button type="button" id="cancelEditBtn">Cancel Edit</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Appointments</h2>
+
+    <div class="filters">
+    <input type="search" id="searchInput" placeholder="Search by client name">
+
+    <select id="statusFilter">
+      <option value="All">All Statuses</option>
+      <option>Pending</option>
+      <option>Confirmed</option>
+      <option>Completed</option>
+      <option>Cancelled</option>
+    </select>
+
+    <select id="serviceFilter">
+      <option value="All">All Services</option>
+      <option>Swedish Massage</option>
+      <option>Couples Massage</option>
+      <option>Therapeutic Massage</option>
+      <option>Prenatal Massage</option>
+      <option>Reflexology</option>
+      <option>Stretching</option>
+      <option>Corporate Chair</option>
+      <option>Wood Therapy</option>
+      <option>Self Care Party</option>
+      <option>Lymphatic Massage</option>
+      <option>Mobile Massage</option>
+    </select>
+
+    <select id="dateFilter">
+      <option value="all">All Dates</option>
+      <option value="today">Today</option>
+      <option value="week">This Week</option>
+    </select>
+    </div>
+
+    <div id="appointmentList">
+
+      <div class="card">
+        <strong>Jane Doe</strong> - Pending<br>
+        Swedish Massage, 60 min, $80<br>
+        2026-12-05 at 14:30 | 555-123-4567<br>
+        Notes: Prefers light pressure<br>
+        <button class="editBtn">Edit</button>
+        <button class="deleteBtn">Delete</button>
+      </div>
+
+    </div>
+    <p id="emptyMessage"></p>
+  </section>
+
+</body>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+  import {
+    getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc
+  } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyD0qcw0yHMfi5IMKrcCTbsqNX_RfKY9BQA",
+    authDomain: "lotus-essential.firebaseapp.com",
+    projectId: "lotus-essential",
+    storageBucket: "lotus-essential.firebasestorage.app",
+    messagingSenderId: "598525886633",
+    appId: "1:598525886633:web:e67864e4bb76cd9bf869b8"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+</script>
+</body>
+</html>
