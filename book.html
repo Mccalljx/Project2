@@ -213,6 +213,42 @@ async function handleFormSubmit(event) {
 }
 
 appointmentForm.addEventListener("submit", handleFormSubmit);
+
+// Fills in the four Summary boxes using ALL appointments (not the filtered list)
+function updateSummary() {
+  const today = new Date();
+  const todayStr = toDateString(today);
+
+  // This week = Sunday through Saturday
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - today.getDay());
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+  const weekStartStr = toDateString(weekStart);
+  const weekEndStr = toDateString(weekEnd);
+
+  let pending = 0;
+  let todayCount = 0;
+  let completedWeek = 0;
+  let revenue = 0;
+
+  allAppointments.forEach((appt) => {
+    const inThisWeek = appt.date >= weekStartStr && appt.date <= weekEndStr;
+
+    if (appt.status === "Pending") pending++;
+    if (appt.date === todayStr && appt.status !== "Cancelled") todayCount++;
+    if (appt.status === "Completed" && inThisWeek) {
+      completedWeek++;
+      revenue += Number(appt.price) || 0;
+    }
+  });
+
+  document.getElementById("pendingCount").textContent = pending;
+  document.getElementById("todayCount").textContent = todayCount;
+  document.getElementById("completedWeekCount").textContent = completedWeek;
+  document.getElementById("weeklyRevenue").textContent = "$" + revenue.toFixed(2);
+}
+
 </script>
 </body>
 </html>
