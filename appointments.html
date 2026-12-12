@@ -69,6 +69,10 @@
     }
     button:hover { background: #9c8a7c; }
     .deleteBtn { background: #c0504d; }
+    .deleteBtn:hover { background: #a03f3c; }
+    .editBtn { background: #7a6a5d; margin-right: 5px; }
+    .editBtn:hover { background: #5f5248; }
+    #cancelEditBtn { background: #999; }
 
     .error { color: #c0504d; font-size: 12px; }
     .success { color: green; }
@@ -84,7 +88,7 @@
 </head>
 <body>
 
-  <h1></h1>Appointment Manager</h1>
+  <h1>Appointment Manager</h1>
   <section>
     <h2>Summary</h2>
     <div class="summary">
@@ -163,7 +167,7 @@
       <p id="formMessage"></p>
 
       <button type="submit" id="saveBtn">Save</button>
-      <button type="button" id="cancelEditBtn">Cancel Edit</button>
+      <button type="button" id="cancelEditBtn" hidden>Cancel</button>
     </form>
   </section>
 
@@ -203,41 +207,348 @@
     </select>
     </div>
 
-    <div id="appointmentList">
-
-      <div class="card">
-        <strong>Jane Doe</strong> - Pending<br>
-        Swedish Massage, 60 min, $80<br>
-        2026-12-05 at 14:30 | 555-123-4567<br>
-        Notes: Prefers light pressure<br>
-        <button class="editBtn">Edit</button>
-        <button class="deleteBtn">Delete</button>
-      </div>
-
-    </div>
+    <div id="appointmentList"></div>
     <p id="emptyMessage"></p>
   </section>
 
-</body>
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
-  import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
-  import {
-    getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc
-  } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyD0qcw0yHMfi5IMKrcCTbsqNX_RfKY9BQA",
-    authDomain: "lotus-essential.firebaseapp.com",
-    projectId: "lotus-essential",
-    storageBucket: "lotus-essential.firebasestorage.app",
-    messagingSenderId: "598525886633",
-    appId: "1:598525886633:web:e67864e4bb76cd9bf869b8"
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD0qcw0yHMfi5IMKrcCTbsqNX_RfKY9BQA",
+  authDomain: "lotus-essential.firebaseapp.com",
+  projectId: "lotus-essential",
+  storageBucket: "lotus-essential.firebasestorage.app",
+  messagingSenderId: "598525886633",
+  appId: "1:598525886633:web:e67864e4bb76cd9bf869b8"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+
+let currentUser = null;
+
+onAuthStateChanged(auth, (user) => {
+  if (user === null) {
+    window.location.href = "signin.html";
+  } else {
+    currentUser = user;
+    loadAppointments(); // only load once we know someone is signed in
+  }
+});
+
+
+let allAppointments = [];
+
+// Grab the page elements
+const form          = document.getElementById("appointmentForm");
+const formTitle     = document.getElementById("formTitle");
+const saveBtn       = document.getElementById("saveBtn");
+const cancelEditBtn = document.getElementById("cancelEditBtn");
+const formMessage   = document.getElementById("formMessage");
+const listDiv       = document.getElementById("appointmentList");
+const emptyMessage  = document.getElementById("emptyMessage");
+const searchInput   = document.getElementById("searchInput");
+const statusFilter  = document.getElementById("statusFilter");
+const serviceFilter = document.getElementById("serviceFilter");
+const dateFilter    = document.getElementById("dateFilter");
+
+
+function getValue(id) {
+  return document.getElementById(id).value;
+}
+
+function setValue(id, value) {
+  document.getElementById(id).value = value;
+}
+
+// Turns a Date into YYYY-MM-DD
+function toDateString(date) {
+  const year  = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day   = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+// Returns today's date and the first/last day of this week (Sunday to Saturday).
+function getDates() {
+  const today = new Date();
+
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - today.getDay()); // go back to Sunday
+
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);            // forward to Saturday
+
+  return {
+    today:     toDateString(today),
+    weekStart: toDateString(weekStart),
+    weekEnd:   toDateString(weekEnd)
+  };
+}
+
+async function loadAppointments() {
+  try {
+    const snapshot = await getDocs(collection(db, "appointments"));
+
+    allAppointments = []; // start with an empty list
+    snapshot.forEach((docSnap) => {
+          allAppointments.push({ id: docSnap.id, ...docSnap.data() });
+    });
+
+    updatePage();
+  } catch (error) {
+    emptyMessage.textContent = "Could not load appointments =(";
+  }
+}
+
+
+// The required fields and the error message for each one.
+const requiredFields = [
+  { id: "clientName",  message: "Client name is required." },
+  { id: "clientPhone", message: "Phone number is required." },
+  { id: "service",     message: "Please select a service." },
+  { id: "price",       message: "Please enter a price." },
+  { id: "date",        message: "Please select a date." },
+  { id: "time",        message: "Please select a time." }
+];
+
+
+function clearFormMessage() {
+  formMessage.textContent = "";
+  formMessage.className = "";
+}
+
+
+// Clears every field-level error message under the inputs.
+function clearErrors() {
+  document.querySelectorAll("span.error").forEach((span) => {
+    span.textContent = "";
+  });
+}
+// Empties the form and switches it back to "New Appointment" mode.
+function resetForm() {
+  form.reset();
+  setValue("appointmentId", "");
+  clearErrors();
+  formTitle.textContent = "New Appointment";
+  saveBtn.textContent = "Save";
+  cancelEditBtn.hidden = true;
+}
+
+// Fills the form with an existing appointment so it can be edited.
+function startEditing(appt) {
+  clearErrors();
+  clearFormMessage();
+
+  setValue("appointmentId", appt.id);
+  setValue("clientName",    appt.clientName  || "");
+  setValue("clientPhone",   appt.clientPhone || "");
+  setValue("clientEmail",   appt.clientEmail || "");
+  setValue("service",       appt.service     || "");
+  setValue("duration",      appt.duration    || 60);
+  setValue("price",         appt.price ?? "");
+  setValue("date",          appt.date        || "");
+  setValue("time",          appt.time        || "");
+  setValue("status",        appt.status      || "Pending");
+  setValue("notes",         appt.notes       || "");
+
+  formTitle.textContent = "Edit Appointment";
+  saveBtn.textContent = "Update";
+  cancelEditBtn.hidden = false;
+  form.scrollIntoView({ behavior: "smooth" });
+}
+
+
+// ADD OR UPDATE AN APPOINTMENT
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault(); // stop the page from reloading
+  clearFormMessage();
+
+  // Check each required field. If it's empty, show its error.
+  let isValid = true;
+  requiredFields.forEach((field) => {
+    const errorSpan = document.getElementById(field.id + "Error");
+    if (getValue(field.id).trim() === "") {
+      errorSpan.textContent = field.message;
+      isValid = false;
+    } else {
+      errorSpan.textContent = "";
+    }
+  });
+
+  if (!isValid) return; // something is missing, so don't save
+
+  const appointmentData = {
+    clientName:  getValue("clientName"),
+    clientPhone: getValue("clientPhone"),
+    clientEmail: getValue("clientEmail"),
+    service:     getValue("service"),
+    duration:    Number(getValue("duration")),
+    price:       Number(getValue("price")),
+    date:        getValue("date"),
+    time:        getValue("time"),
+    status:      getValue("status"),
+    notes:       getValue("notes")
   };
 
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
+  // If the hidden input has an ID, we're editing; otherwise we're adding.
+  const editingId = getValue("appointmentId");
+
+  try {
+    if (editingId) {
+      await updateDoc(doc(db, "appointments", editingId), appointmentData);
+      formMessage.textContent = "Appointment updated successfully!";
+    } else {
+      appointmentData.createdAt = new Date();
+      appointmentData.createdBy = currentUser.uid;
+      await addDoc(collection(db, "appointments"), appointmentData);
+      formMessage.textContent = "Appointment booked successfully!";
+    }
+
+    formMessage.className = "success";
+    resetForm();
+    loadAppointments(); // reload so the change shows up
+  } catch (error) {
+    console.error("Error saving appointment:", error);
+    formMessage.textContent = editingId
+      ? "Error updating appointment. Please try again."
+      : "Error booking appointment. Please try again.";
+    formMessage.className = "error";
+  }
+});
+
+cancelEditBtn.addEventListener("click", () => {
+  clearFormMessage();
+  resetForm();
+});
+
+
+// EDIT OR DELETE AN APPOINTMENT
+
+listDiv.addEventListener("click", async (event) => {
+  const id = event.target.dataset.id; // the ID we stored on the button
+  if (!id) return; // clicked something that isn't a button
+
+  // Edit button
+  if (event.target.classList.contains("editBtn")) {
+    const appt = allAppointments.find((a) => a.id === id);
+    if (appt) startEditing(appt);
+    return;
+  }
+
+  // Delete button
+  if (event.target.classList.contains("deleteBtn")) {
+    if (!confirm("Delete this appointment?")) return;
+
+    try {
+      await deleteDoc(doc(db, "appointments", id));
+      allAppointments = allAppointments.filter((appt) => appt.id !== id);
+
+      // If we deleted the one being edited, leave edit mode
+      if (getValue("appointmentId") === id) resetForm();
+
+      updatePage();
+    } catch (error) {
+      console.error("Error deleting appointment:", error);
+    }
+  }
+});
+
+
+// Returns only the appointments that match the search box and dropdowns.
+function getFilteredAppointments() {
+  const search  = searchInput.value.trim().toLowerCase();
+  const status  = statusFilter.value;
+  const service = serviceFilter.value;
+  const when    = dateFilter.value;
+  const dates   = getDates();
+
+  return allAppointments.filter((appt) => {
+    const name = (appt.clientName || "").toLowerCase();
+
+    if (search && !name.includes(search))                 return false;
+    if (status !== "All" && appt.status !== status)       return false;
+    if (service !== "All" && appt.service !== service)    return false;
+    if (when === "today" && appt.date !== dates.today)    return false;
+    if (when === "week" && (appt.date < dates.weekStart || appt.date > dates.weekEnd)) return false;
+
+    return true; // passed every check, so keep it
+  });
+}
+
+// Run the filters again whenever the user types or picks something
+searchInput.addEventListener("input", updatePage);
+statusFilter.addEventListener("change", updatePage);
+serviceFilter.addEventListener("change", updatePage);
+dateFilter.addEventListener("change", updatePage);
+
+
+function renderAppointments(list) {
+  listDiv.innerHTML = ""; // remove the old cards
+
+  if (list.length === 0) {
+    emptyMessage.textContent = "No appointments match your filters.";
+    return;
+  }
+  emptyMessage.textContent = "";
+
+  list.forEach((appt) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <strong>${appt.clientName}</strong> - ${appt.status}<br>
+      ${appt.service}, ${appt.duration} min, $${appt.price}<br>
+      ${appt.date} at ${appt.time} | ${appt.clientPhone}<br>
+      Notes: ${appt.notes}<br>
+      <button class="editBtn" data-id="${appt.id}">Edit</button>
+      <button class="deleteBtn" data-id="${appt.id}">Delete</button>
+    `;
+    listDiv.appendChild(card);
+  });
+}
+
+
+function updateSummary() {
+  const dates = getDates();
+
+  let pending = 0;
+  let today = 0;
+  let completedThisWeek = 0;
+  let revenue = 0;
+
+  allAppointments.forEach((appointment) => {
+    const isThisWeek = appointment.date >= dates.weekStart && appointment.date <= dates.weekEnd;
+
+    if (appointment.status === "Pending") {
+      pending++;
+    }
+    if (appointment.date === dates.today && appointment.status !== "Cancelled") {
+      today++;
+    }
+    if (appointment.status === "Completed" && isThisWeek) {
+      completedThisWeek++;
+      revenue += Number(appointment.price) || 0;
+    }
+  });
+
+  document.getElementById("pendingCount").textContent = pending;
+  document.getElementById("todayCount").textContent = today;
+  document.getElementById("completedWeekCount").textContent = completedThisWeek;
+  document.getElementById("weeklyRevenue").textContent = "$" + revenue.toFixed(2);
+}
+
+
+function updatePage() {
+  renderAppointments(getFilteredAppointments());
+  updateSummary();
+}
 
 </script>
 </body>
